@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>潮間郵局</title>
+<meta name="claude:search" content="繁體中文的分支文字冒險遊戲。玩家扮演代班郵差，在漲潮前進出一間海上郵局，每個選擇會改變潮位、持有物與結局，共八個結局。畫面是月夜海邊的插畫，水位會隨選擇上升，下方有劇情地圖與結局收藏。類似互動小說、選擇你的冒險。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--deep:#0a343b;--sea:#14525a;--foam:#e4f2ea;--ink:#08292e;--red:#d9341f;--mist:#a9d0c6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--deep);color:var(--foam);font:17px/1.75 "LXGW WenKai TC","Noto Serif TC","PMingLiU",serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}h2:focus{outline:0}
+#game{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:min(100vh,860px)}
+#pic{position:relative;overflow:hidden;background:var(--sea)}
+#pic>svg{position:absolute;inset:0;width:100%;height:100%}
+#pic h1{position:absolute;left:24px;top:18px;font-size:32px;line-height:1.05;color:#fff}
+#tale{background:var(--foam);color:var(--ink);padding:24px clamp(18px,3.4vw,48px);display:flex;flex-direction:column;gap:16px}
+#tale h2{font-size:34px;line-height:1.15}
+#text{display:grid;gap:10px;max-width:34em}
+#opts{display:grid;gap:8px;margin-top:4px}
+#opts button{display:flex;gap:12px;align-items:center;min-height:48px;padding:8px 14px;text-align:start;background:var(--sea);color:#fff;border:0;border-radius:4px;line-height:1.4}
+#opts button:hover:not(:disabled){background:var(--red)}
+#opts button span{flex:1}#opts small{flex:none;font-size:14px;color:#d5ebe3}
+#opts button:disabled{background:none;color:#41636a;box-shadow:inset 0 0 0 1px #8fb0aa;cursor:default}
+#opts button:disabled small{color:#41636a;flex:0 1 45%;text-align:end}
+#state{margin-top:auto;display:grid;gap:10px;font-size:15px;line-height:1.4}
+#tide{display:flex;align-items:center;gap:10px}
+#tide div{flex:1;display:flex;gap:4px;max-width:240px}#tide i{flex:1;height:12px;background:#b9d6cc;border-radius:2px}#tide i.on{background:#1b7f86}#tide i.hot{background:var(--red)}
+#bag{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}#bag b{font-weight:700;border-bottom:2px solid var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{min-height:44px;padding:4px 14px;background:none;border:1px solid #47747a;border-radius:4px;font-size:16px}
+.tools button:hover:not(:disabled){background:#cde4da}.tools button:disabled{opacity:.45;cursor:default}
+#log{padding:clamp(28px,4vw,56px) max(4vw,16px)}#log>div{max-width:1240px;margin:auto}
+#log h2{font-size:32px;line-height:1.1;margin-bottom:6px}
+#log p.lead{color:var(--mist)}
+#ends{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0 44px;padding:0;list-style:none}
+#ends li{background:var(--sea);padding:14px 16px;border-radius:4px;min-height:112px}
+#ends li.got{background:var(--foam);color:var(--ink)}#ends b{display:block;font-size:20px;line-height:1.3}#ends span{font-size:15px;line-height:1.5;display:block;margin-top:4px;color:var(--mist)}#ends .got span{color:#2c5057}
+.scroll{overflow-x:auto;margin-top:16px}.scroll svg{display:block;width:100%;min-width:980px}
+@media(max-width:860px){#game{grid-template-columns:minmax(0,1fr);min-height:0}#pic{height:clamp(230px,40vh,380px)}#pic h1{font-size:28px;left:16px;top:14px}#tale{padding-block:20px}#tale h2{font-size:29px}#ends{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#water,#water2{transition:transform 1.1s ease-out}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="game">
+<section id="pic"><svg id="scene" viewBox="0 0 800 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="場景插畫"></svg><h1>潮間郵局</h1></section>
+<section id="tale">
+<h2 id="name" tabindex="-1"></h2><div id="text"></div><div id="opts"></div>
+<div id="state"><div id="tide"><span>潮位</span><div id="bars" role="img"></div><span id="tidew"></span></div><div id="bag"></div>
+<div class="tools"><button id="undo">回上一步</button><button id="again">從頭開始</button></div></div>
+</section></main>
+<section id="log"><div>
+<h2>結局收藏</h2><p class="lead" id="count"></p><ul id="ends"></ul>
+<h2>劇情地圖</h2><p class="lead">走過的地方會寫上名字，問號是你看見過、還沒走進去的岔路。</p>
+<div class="scroll" tabindex="0" aria-label="劇情地圖，可左右捲動"><svg id="map" viewBox="0 0 1200 560" role="img" aria-label="已探索的劇情分支"></svg></div>
+</div></section>
+<script>
+{
+/* ---------- 劇情資料 ----------
+   節點：name 標題、pic 場景、at 地圖座標[欄,列]、text(旗標)=>段落陣列、add 進入時取得的旗標、opts 選項
+   選項：[文字, 目標, {cost 潮位, if 顯示條件, need 可選條件, why 鎖住時的提示}]
+   end 為結局的收藏說明 */
+const MAX=6;
+const N={
+start:{name:'退潮',pic:'road',at:[0,3],text:()=>['晚上十一點，海退出一條沙路。你是今晚的代班郵差，交接紙條上只有兩行字：','「潮間郵局，信一封。天亮漲潮以前回來。」','路的盡頭亮著一扇窗。左邊的淺灘上，斜躺著一艘很舊的船。'],opts:[['沿著沙路，走向亮燈的郵局','door'],['先繞去看那艘擱淺的船','wreck',{cost:1}]]},
+door:{name:'紅郵筒',pic:'office',at:[1,3],text:()=>['郵局站在木樁上，門口的紅郵筒長滿藤壺，投信口卻擦得很亮。','裡面有人在蓋郵戳。咚。咚。每一下都隔得一樣久。'],opts:[['推門進去','hall'],['從投信口往裡面看','peek']]},
+peek:{name:'投信口',pic:'office',at:[1,4],text:()=>['一隻戴著局長帽的蒼鷺站在櫃檯後面，對著空白的名牌練習開口。','「我是……」牠停住，蓋一個郵戳，再試一次。「我是……」','牠試了四次，沒有一次說完。'],opts:[['裝作沒看見，推門進去','hall']]},
+hall:{name:'營業大廳',pic:'hall',at:[2,3],add:['hall'],text:f=>[f.tide>=4?'海水已經從門縫滲進來，在地磚上推著一枚郵票。':'格架從地板排到天花板，每一格都塞著信。壁爐燒得很小聲。',f.name?'鷺局長低頭蓋戳。你現在知道該怎麼叫牠了。':f.letter?'鷺局長看了一眼你的郵袋。「信在你手上了。怎麼送，是郵差的事。」':'「代班的？」鷺局長沒有抬頭。「很好。剩一封。」'],opts:[
+ ['「要送的是哪一封？」','letter',{if:f=>!f.letter}],
+ ['「局長，您在這裡多久了？」','ask',{if:f=>!f.ask}],
+ ['取下牆上的油燈','lamp',{if:f=>!f.lamp}],
+ ['跟分信檯上的寄居蟹說話','crab',{if:f=>!f.key}],
+ ['打開檔案室的門','files',{cost:1,if:f=>!f.form,need:f=>f.key,why:'門鎖著，寄居蟹背著鑰匙'}],
+ ['把銅牌湊到燈下','plate',{if:f=>f.plate&&!f.name,need:f=>f.lamp,why:'字太淺，需要一盞燈'}],
+ ['走去淺灘上的那艘船','wreck',{cost:1,if:f=>!f.name&&!f.plate}],
+ ['拆開那封信','open',{if:f=>f.letter&&!f.open}],
+ ['把信重新攤開','open',{if:f=>f.open}],
+ ['帶著信走到壁爐前','hearth',{if:f=>f.letter}],
+ ['帶著信，沿沙路回去','road',{cost:1,if:f=>f.letter}],
+ ['叫出牠的名字','call',{if:f=>f.name}]]},
+letter:{name:'最後一封信',pic:'letter',at:[3,1],add:['letter'],text:f=>['信封沒有寄件人。收件人那一欄寫著你的名字。',f.nobadge?'你讀了三遍，才想起來那是你的名字。':'你認得那個筆跡。最後一劃總是拖得太長，那是你自己的字。','「規矩是這樣，」局長說，「沒拆的信，送到就算完。拆了的信，要有人回答。」'],opts:[['不拆，收進郵袋','hall'],['現在就拆開','open']]},
+ask:{name:'局長的年資',pic:'hall',at:[3,2],add:['ask'],text:()=>['「從那艘船擱淺的晚上開始。」牠想了一下。「我那時候也是代班的。」','「名字？名字留在船上了。沒有燈，我下不去。有燈的時候，我又走不開。」','牠把郵戳轉了半圈，像是很久沒有人問過這件事。'],opts:[['「我記住了。」','hall']]},
+lamp:{name:'油燈',pic:'lamp',at:[3,3],add:['lamp'],text:()=>['燈座下壓著一張借用登記表，上一個借用日期已經糊成一片藍。','「可以借，」局長說，「記得還。上一個人就沒有還。」'],opts:[['提著燈回到大廳','hall']]},
+crab:{name:'分信員小螺',pic:'crab',at:[3,4],text:()=>['寄居蟹住在一只郵票盒裡，背上掛著一把鑰匙。','「檔案室？可以。」小螺伸出一隻螯，指著你胸前的識別證。「拿名字來換。名字在這裡很值錢，給出去就很難拿回來。」','「不然，」牠看看堆成山的信，「幫我把這些分完。會花一點時間。」'],opts:[['留下來幫牠分信','sort',{cost:1}],['把識別證給牠','trade'],['先不要','hall']]},
+sort:{name:'分信',pic:'crab',at:[4,3],add:['key','kind'],text:()=>['你們照著地址分：寄給退潮的、寄給漲潮的、寄給再也不看信的人。','最後一封放好時，小螺把鑰匙推過來。「你分得很慢，」牠說，「可是沒有一封放錯。」','櫃檯後面的郵戳聲停了一拍。局長在看。'],opts:[['收下鑰匙','hall']]},
+trade:{name:'交換',pic:'crab',at:[4,4],add:['key','nobadge'],text:()=>['小螺把識別證貼在郵票盒上，整隻蟹看起來正式了許多。','你收下鑰匙，想向牠道謝，也想順便自我介紹，嘴巴張開，卻少了兩個字。'],opts:[['帶著鑰匙離開','hall']]},
+files:{name:'檔案室',pic:'files',at:[5,3],add:['form'],text:()=>['牆上是歷任局長的值班表。每一位的職稱都從「代班」開始，每一位的交班欄都是空的。','抽屜裡有一疊沒用過的交接單。最底下印著一行小字：','「前任須以本名簽收，見證人亦須以本名簽署。雙方同意，本局得以裁撤。」'],opts:[['抽走一張交接單','hall']]},
+wreck:{name:'澄光號',pic:'wreck',at:[5,1],text:f=>['船身斜插在沙裡，漆掉得只剩「澄光」兩個字。甲板上有個洞，往下是貨艙。',f.lamp?'你手裡的燈晃了一下，照見梯子，也照見梯子底下的水。':'裡面黑得什麼都看不見，只聽見水在輕輕敲木板。'],opts:[
+ ['提燈下到貨艙','hold',{cost:1,if:f=>f.lamp}],
+ ['沒有燈，摸黑下去','dark',{cost:1,if:f=>!f.lamp}],
+ ['離開船，走去郵局','door',{if:f=>!f.hall}],
+ ['離開船，回郵局','hall',{cost:1,if:f=>f.hall}]]},
+hold:{name:'貨艙',pic:'hold',at:[6,0],add:['name','plate'],text:()=>['艙壁上掛著一只郵袋，底下釘著銅牌。燈光一靠近，字就浮了出來：','「代班郵差　林渡」','郵袋裡有一頁日誌：「信是我自己的筆跡。我拆了，它說這裡不能沒有人。我想，那就待到天亮吧。」'],opts:[['帶著銅牌回郵局','hall',{cost:1}]]},
+dark:{name:'摸黑',pic:'dark',at:[6,1],add:['plate'],text:()=>['你摸到濕掉的帆布、一只空郵袋，還有一塊釘在牆上的銅牌。','牌子上刻著字，指尖讀不出來。你把它扳了下來。'],opts:[['帶著銅牌去郵局','door',{if:f=>!f.hall}],['帶著銅牌回郵局','hall',{cost:1,if:f=>f.hall}]]},
+plate:{name:'燈下的字',pic:'lamp',at:[6,2],add:['name'],text:()=>['銅綠底下，筆畫一劃一劃亮起來：','「代班郵差　林渡」','你抬頭看櫃檯後面那隻蒼鷺。牠的帽子，和銅牌上的郵徽是同一個樣式。'],opts:[['把銅牌握在手裡','hall']]},
+open:{name:'信的內容',pic:'open',at:[4,1],add:['open'],text:()=>['「給今晚的你：','郵局不能沒有局長。天亮以前，請在背面簽名。不必害怕，你會習慣的。','——明天的你」'],opts:[['在背面簽名','master'],['拿起筆，寫一封回信','reply'],['走到壁爐前','hearth'],['摺好，收回郵袋','hall']]},
+reply:{name:'回信',pic:'open',at:[5,2],text:()=>['櫃檯上有筆，也有郵票。局長把墨水瓶往你這邊推了一點。','這封回信，要寄給誰？'],opts:[['寄給昨天的自己：「不要接這個班。」','loop'],['寄給局長：「您叫什麼名字？」','note',{if:f=>!f.note}],['還是不寫了','hall']]},
+note:{name:'局長收到一封信',pic:'hall',at:[6,3],add:['note'],text:()=>['牠先檢查郵票，再蓋郵戳，最後才拆開。整套程序做得很仔細。','「這是第一封寄給我的信。」','牠望向窗外那艘船，很久沒有說話。「答案在貨艙。帶燈去。」'],opts:[['「我去看看。」','hall']]},
+hearth:{name:'壁爐',pic:'hearth',at:[4,2],text:f=>['火不大，剛好夠燒一封信。','「燒掉也算送達，」局長說，「只是這間郵局，是靠還沒送完的信撐著的。」',f.open?'信紙在你手裡微微捲起，像是已經感覺到熱。':'信封上你的名字，在火光裡一明一暗。'],opts:[['把信丟進火裡','ash'],['把手收回來','hall']]},
+road:{name:'回程',pic:'road',at:[7,2],text:f=>['沙路只剩一個人的寬度，兩邊的水都在往中間靠。',f.open?'郵袋裡那封拆過的信，隨著你的腳步一下一下發沉。':'那封沒拆的信安安靜靜待在郵袋裡。','身後，郵局的燈還亮著。'],opts:[['一直走，不要回頭','home',{if:f=>!f.open&&!f.nobadge}],['一直走，不要回頭','nobody',{if:f=>!f.open&&f.nobadge}],['一直走，不要回頭','circle',{if:f=>f.open}],['轉身走回郵局','hall']]},
+circle:{name:'繞了一圈',pic:'office',at:[7,3],text:()=>['你沒有轉彎，沙路卻把你帶回紅郵筒前面。','局長說過：拆了的信，要有人回答。'],opts:[['推門進去','hall',{cost:1}]]},
+flood:{name:'漲潮',pic:'flood',at:[8,3],text:f=>['海比你算的還快。等你回過神，浪已經把你帶到大廳，櫃檯浮了起來，整面格架的信都漂在水上。','鷺局長站在水裡，還扶著牠的郵戳。',f.name?'你手裡的銅牌很冷，上面的名字很清楚。':'你想叫牠，卻不知道該叫什麼。'],opts:[['大喊：「林渡！」','call',{if:f=>f.name}],['抱住門口的紅郵筒','drown']]},
+call:{name:'林渡',pic:'call',at:[9,2],text:()=>['「林渡。」','郵戳停在半空中。牠慢慢把帽子摘下來，看著帽子裡面，像在看一個很久沒回去的房間。','「對，」牠說，「我叫林渡。我只是來代一個晚上的班。」','水聲變小了。整間郵局都在等你們說下一句話。'],opts:[
+ ['拿出交接單，一起簽名裁撤郵局','free',{need:f=>f.form&&!f.nobadge,why:f=>f.form?'見證人要用本名，你的名字給了小螺':'需要一張空白的交接單'}],
+ ['「以後一人一班，輪流。」','shift',{need:f=>!!f.ask+!!f.kind+!!f.note>=2,why:'牠還不夠信任你'}],
+ ['「你回去吧，這裡我來。」','master']]},
+/* ---------- 結局 ---------- */
+home:{name:'準時下班',pic:'e_home',at:[8,1],end:'把信原封不動地帶回岸上。',text:()=>['你踏上堤防時，沙路正好在身後合起來。','那封信擺在你家桌上，一直沒有拆。每逢大退潮的晚上，信封會有一點潮濕，聞起來像海。','你偶爾會想，那隻蒼鷺後來說完那句話沒有。']},
+nobody:{name:'查無此人',pic:'e_home',at:[8,2],end:'回到岸上，卻少帶了一樣東西。',text:()=>['你準時回到岸上。值班室的人很客氣，問你要找誰。','你低頭看信封，收件人的墨水已經化開，一個字也認不得。','海的那一邊，一隻寄居蟹戴著你的識別證，第一次有人準確地叫出牠的名字。']},
+master:{name:'新任局長',pic:'e_master',at:[10,3],end:'有人離開，就要有人留下。',text:f=>['帽子比你想的還輕，大小剛剛好。',f.name?'林渡在門口站了一會兒，然後張開翅膀，朝岸的方向飛去。':'天亮時，櫃檯後面已經沒有蒼鷺，只有你，和一枚還溫熱的郵戳。','下一次大退潮的晚上，沙路盡頭走來一個代班的人。你沒有抬頭。','「很好，」你說，「剩一封。」']},
+ash:{name:'灰燼',pic:'e_ash',at:[5,4],end:'燒掉最後一封信。',text:()=>['信燒得很快。然後是格架，是櫃檯，是木樁。火沒有溫度，也沒有聲音。','天亮時，你站在一片乾淨的沙洲上，手裡只有一枚郵戳。戳面是空白的。','一隻蒼鷺從你頭上飛過，沒有戴帽子，也沒有停下來。']},
+loop:{name:'昨天的郵件',pic:'e_loop',at:[6,4],end:'寫信給還沒出發的自己。',text:()=>['你把回信投進紅郵筒，聽見它落得很深、很久。','晚上十一點，海退出一條沙路。你口袋裡有一封信，是你自己的筆跡，寫著：「不要接這個班。」','可是路的盡頭亮著一扇窗。你想，至少該去問清楚，是誰寄的。']},
+drown:{name:'海底投遞',pic:'e_drown',at:[9,4],end:'潮水比你先到。',text:f=>['紅郵筒連著你一起沉下去，沉得很平穩，像一部老電梯。','海底的街道亮著燈。有人在門口等信，已經等了很久。',(f.letter?'你檢查郵袋，信沒有濕。':'你檢查郵袋，裡面不知什麼時候裝滿了信，一封也沒有濕。')+'於是你整理一下帽子，去按第一家的門鈴。']},
+shift:{name:'輪班',pic:'e_shift',at:[10,1],end:'把一個人的永遠，分成兩個人的一半。',text:()=>['值班表上第一次出現兩個名字。單數的夜晚是你，雙數的夜晚是林渡。','不值班的時候，牠去岸上學怎麼搭公車。你則學會了蓋郵戳：手腕要放鬆，每一下隔得一樣久。','小螺負責排班。牠從來沒有排錯過。']},
+free:{name:'下班',pic:'e_free',at:[10,2],end:'兩個本名，一張交接單。',text:f=>['兩個名字並排寫在交接單上，墨水一起乾。','格架上的信一封接一封飛起來，自己找到了方向。小螺分到紅郵筒當新家，嫌它太大，隔天就住了進去。','林渡陪你走完那條沙路。快到岸邊時，牠問你，現在外面是什麼樣子。',f.open?'你把「明天的你」寫來的那封信摺成紙船，放進水裡。明天還沒有到，不必急著回答。':f.letter?'你把那封沒拆的信交給牠。牠笑了，說牠想先吃早餐。':'你說你可以帶牠去看。牠笑了，說牠想先吃早餐。']}
+};
+const ENDS=Object.keys(N).filter(k=>N[k].end);
+const opts=s=>(N[s.n].opts||[]).filter(o=>!o[2]?.if||o[2].if(s.f)).map(([t,to,x={}])=>({t,to,cost:x.cost||0,ok:!x.need||!!x.need(s.f),why:typeof x.why==='function'?x.why(s.f):x.why}));
+const fresh=()=>({n:'start',f:{tide:0}});
+const go=(s,o)=>{const f={...s.f,tide:Math.min(MAX,s.f.tide+o.cost)};let n=o.to;if(o.cost&&f.tide>=MAX&&!N[n].end)n='flood';for(const k of N[n].add||[])f[k]=1;return{n,f}};
+
+/* ---------- 插畫 ---------- */
+const P=(d,c,x='')=>`<path d="${d}" fill="${c}" ${x}/>`,R=(x,y,w,h,c,a='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${a}/>`,C=(x,y,r,c,a='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" ${a}/>`;
+const G=(t,h)=>`<g transform="${t}">${h}</g>`;
+const grad=(id,a,b)=>`<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const range=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const env=(x,y,w,r=0,c='#f1f7ee')=>G(`translate(${x} ${y}) rotate(${r})`,R(0,0,w,w*.62,c,'rx="2"')+`<path d="M0 0L${w/2} ${w*.36}L${w} 0" fill="none" stroke="#8fb5ac" stroke-width="${Math.max(1,w/45)}"/>`+R(w*.8,w*.4,w*.13,w*.15,'#e8432c'));
+/* 蒼鷺局長，腳底在 (0,0)，高約 330 */
+const heron=(hat=1)=>P('M-14 0L-10-110M22 0L16-110','none','stroke="#d9a35c" stroke-width="7" stroke-linecap="round"')
+ +P('M-78-86C-60-190-10-212 42-190C66-176 62-120 22-100C-14-84-50-92-78-86Z','#8fb0b8')+P('M-78-86C-50-150-10-160 34-140C30-112 0-92-78-86Z','#4f7682')+P('M-60-94C-30-124 0-130 26-126','none','stroke="#30525e" stroke-width="6" stroke-linecap="round"')
+ +P('M30-150C78-190 12-226 34-282','none','stroke="#dbe9e6" stroke-width="25" stroke-linecap="round"')+P('M42-158C80-190 22-226 42-270','none','stroke="#9dbcc0" stroke-width="6" stroke-linecap="round"')
+ +C(40,-292,25,'#e8f2ee')+P('M56-302L142-280L56-277Z','#eab04f')+P('M56-289L142-280L56-277Z','#c07f2f')+C(50,-296,4.5,'#08292e')+P('M22-300C-4-300-20-286-34-270C-12-280 6-284 22-282Z','#22424d')
+ +(hat?P('M14-306C12-344 70-346 72-306Z','#1b4b59')+R(12,-315,62,11,'#e8432c')+P('M60-306H96C92-296 74-296 60-300Z','#0d2f38')+C(44,-324,5,'#ffd98a'):'');
+const heronFly=P('M-130 20C-80-50-30-40 0 0C30-50 90-70 150-20C90-26 50 0 20 26C-10 40-60 10-130 20Z','#5c8390')+P('M10 6C40 0 60 14 96 10L140 18L96 22C60 28 30 34 4 28Z','#e8f2ee')+P('M100 11L152 19L100 21Z','#eab04f')+P('M4 26L-70 44M6 22L-66 36','none','stroke="#d9a35c" stroke-width="4"');
+/* 郵差，腳底在 (0,0)，高約 150 */
+const you=P('M-14 0L-9-60H9L15 0H4L0-40L-4 0Z','#0c2c36')+P('M-22-52C-24-100-14-114 0-114C15-114 24-98 22-52Z','#d9341f')+P('M4-113C16-110 24-98 22-52H8Z','#a82313')+P('M-16-104L20-60','none','stroke="#f0d9a8" stroke-width="5"')+R(6,-68,30,24,'#d8a95f','rx="3"')+C(0,-126,14,'#f2cfae')+P('M-16-130C-14-150 16-150 16-130Z','#123c48')+R(-20,-132,30,5,'#0a2730','rx="2"');
+const crab=P('M-60 0C-64-70-20-92 40-84L62 0Z','#e9d9b4')+P('M10-86L40-84L62 0H22Z','#c7b284')+R(-34,-58,44,34,'#f6faf3')+R(-28,-52,32,22,'#1b7f86')+P('M58-6C80-46 118-42 122-8Z','#ff6b4d')+P('M112-22C140-54 166-30 146-14L128-20Z','#ff6b4d')+P('M76-34L74-58M94-38L98-62','none','stroke="#ff6b4d" stroke-width="5"')+C(74,-62,8,'#fff')+C(98,-66,8,'#fff')+C(76,-62,4,'#08292e')+C(100,-66,4,'#08292e')+P('M70 0L60 14M88 0L84 16M106 0L112 14','none','stroke="#c9432b" stroke-width="6" stroke-linecap="round"');
+const key=G('translate(-46 -76) rotate(18)','<circle r="11" fill="none" stroke="#f2c25b" stroke-width="6"/>'+R(-3,10,6,34,'#f2c25b')+R(0,32,14,5,'#f2c25b')+R(0,40,11,5,'#f2c25b'));
+const post=P('M-30 0V-104C-30-138 30-138 30-104V0Z','#e8432c')+P('M8-129C24-126 30-118 30-104V0H8Z','#b52a17')+R(-36,-104,72,10,'#c93520','rx="3"')+R(-19,-86,38,8,'#3a0e08','rx="3"')+R(-14,-66,28,24,'#f7efe0')+R(-36,-10,72,12,'#8f1f10')+C(-22,-24,6,'#dfe8df')+C(-12,-18,5,'#c4d3ca')+C(20,-22,6,'#dfe8df');
+const lantern=C(0,40,120,'#ffd98a','opacity=".13"')+C(0,40,70,'#ffd98a','opacity=".2"')+P('M-20 0C-20-34 20-34 20 0','none','stroke="#d9b26a" stroke-width="5"')+P('M-26 12L-16 0H16L26 12Z','#b98a3e')+R(-22,12,44,54,'#fff0c2','rx="6"')+P('M0 26C14 44 10 58 0 58C-10 58-14 44 0 26Z','#ff8a3c')+R(-28,66,56,12,'#8e6528','rx="3"');
+const house=(lit=1)=>range(5,i=>R(-120+i*56,0,12,95,'#16343a'))+P('M-130 62L110 20M-130 20L110 62','none','stroke="#16343a" stroke-width="6"')+R(-140,-8,280,14,'#6f5a48')+R(-122,-130,244,124,'#2f7478')+P('M40-130H122V-6H40Z','#205a60')+range(5,i=>R(-122,-112+i*24,244,2,'#1b4f55'))+P('M-150-126L-96-206H96L150-126Z','#c93a26')+P('M40-206H96L150-126H40Z','#96240f')+R(50,-240,22,50,'#5b4436')+R(-92,-100,60,54,lit?'#ffe09a':'#16414a')+P('M-62-100V-46M-92-73H-32','none','stroke="#174248" stroke-width="5"')+R(2,-104,54,98,'#123c42')+R(8,-98,42,92,lit?'#f4c873':'#0e2d33')+R(10,-150,0,0,'#fff')+R(-60,-168,120,30,'#f1f7ee')+`<text y="-146" text-anchor="middle" font-size="21" font-weight="700" fill="#b52a17">潮間郵局</text>`+(lit?C(-62,-73,90,'#ffe09a','opacity=".13"'):'');
+const hull=P('M-210 0C-190-90-150-130-140-150L190-96C200-50 180-10 150 10Z','#53433a')+P('M-210 0C-196-60-176-92-160-116L188-60C186-30 172-4 150 10Z','#39302c')+P('M-168-104L188-48M-184-74L182-20','none','stroke="#2a2220" stroke-width="4"')+P('M-20-128L16-250L30-248L10-122Z','#6d5748')+P('M14-240C60-220 74-180 70-140L6-150Z','#a5bdb3','opacity=".8"')+P('M60-116L68-164L140-152L134-104Z','#7b6353')+R(84,-148,20,20,'#122a30','transform="rotate(9 84 -148)"')+P('M-92-70C-76-88-46-82-42-62C-46-44-80-44-92-70Z','#0d1e22')+`<text x="60" y="-52" font-size="30" font-weight="700" fill="#c5d8cc" transform="rotate(9 60 -52)">澄光</text>`;
+const sky=(d)=>`<defs>${d?grad('s','#6fb9bd','#ffd3b0')+grad('w','#5fb1b2','#1c6a72'):grad('s','#0b3942','#4d9c98')+grad('w','#2b8288','#0d434b')}</defs>`+R(0,0,800,700,'url(#s)')
+ +(d?C(560,400,74,'#fff3d2')+C(560,400,120,'#fff3d2','opacity=".25"'):range(34,i=>C((i*197)%800,(i*83)%300,i%5?1.4:2.6,'#dff3ea'))+C(590,150,150,'#e9f6e4','opacity=".08"')+C(590,150,74,'#eef6dc')+C(570,130,13,'#d3e3c8')+C(616,168,19,'#d3e3c8')+C(584,184,8,'#d3e3c8'))
+ +P('M0 420C100 370 190 392 260 418C380 380 470 400 800 414V460H0Z',d?'#7fb6b4':'#2d757a')+R(0,425,800,275,'url(#w)')+range(9,i=>R((i*211)%700,440+i*9,70+i*9,3,d?'#ffe9cf':'#8fccc0','opacity=".5"'));
+const sand=(d)=>P('M120 700C200 600 380 560 430 500C450 480 440 470 470 462H560C540 500 600 560 690 700Z',d?'#f0cfa4':'#bcae8a')+P('M120 700C200 600 380 560 430 500C450 480 440 470 470 462H490C460 520 330 610 290 700Z',d?'#d9ae83':'#94906f')+P('M0 560C80 530 190 540 250 580C200 610 80 620 0 610Z',d?'#e7c197':'#a39c7a');
+const water=(y0,y1,t)=>`<g id="water" transform="translate(0 ${y0+(y1-y0)*t/MAX})">${P('M-40 0C40-16 100 14 200 0S360-14 460 0S640 14 860-4V500H-40Z','#1b7f86','opacity=".88"')}${P('M-40 0C40-16 100 14 200 0S360-14 460 0S640 14 860-4','none','stroke="#d4efe6" stroke-width="4"')}</g>`;
+const out=(h,t,d,low=690)=>sky(d)+sand(d)+h+water(low,575,t);
+const shelves=(x0,x1,y0,y1)=>{let h=R(x0-8,y0-8,x1-x0+16,y1-y0+16,'#5a4335');for(let y=y0,j=0;y<y1-20;y+=52,j++)for(let x=x0,i=0;x<x1-20;x+=62,i++){h+=R(x+3,y+3,56,45,'#231c1a');const k=(i*7+j*5)%6;if(k)h+=range(Math.min(3,k),m=>R(x+8+m*15,y+12+(m*k)%9,12,36-(m*k)%9,['#e7f1e8','#a9d0c6','#f2d7a4'][(m+k)%3]))+(k==4?R(x+10,y+18,7,8,'#e8432c'):'')}return h};
+const room=h=>`<defs>${grad('r','#17555b','#0e3b42')}</defs>`+R(0,0,800,700,'url(#r)')+h;
+const floor=R(0,570,800,130,'#0a2a30')+range(8,i=>P(`M${i*120-60} 700L${i*70+140} 570`,'none','stroke="#174a50" stroke-width="3"'));
+const counter=R(60,470,680,120,'#7a4f34')+R(60,470,680,18,'#b27a4c')+range(6,i=>R(82+i*110,506,88,66,'#63402b'))+R(60,582,680,10,'#3e281c');
+const hang=G('translate(400 60)',R(-2,-60,4,60,'#08292e')+P('M-60 30L-20 0H20L60 30Z','#e8432c')+P('M-60 30L-190 540H190L60 30Z','#ffe09a','opacity=".1"')+C(0,34,16,'#fff0c2'));
+const stamp=R(-11,-44,22,30,'#8e3b22','rx="8"')+R(-22,-16,44,16,'#2a2220','rx="3"');
+const hall=(who,t)=>room(shelves(70,740,96,420)+hang+(who?G('translate(410 520) scale(1.12)',heron()):'')+floor+counter+G('translate(560 470)',stamp)+env(230,438,70,-6)+env(262,446,64,5)+water(740,520,t));
+const S={
+road:t=>out(G('translate(505 408) scale(.62)',house())+G('translate(120 552) rotate(-6) scale(.5)',hull)+G('translate(360 632) scale(1.15)',you),t),
+office:t=>out(G('translate(400 470) scale(1.45)',house())+G('translate(250 640) scale(1.2)',post)+G('translate(560 660) scale(1.3)',you),t),
+wreck:t=>out(G('translate(400 590) rotate(-5) scale(1.45)',hull)+G('translate(180 655) scale(1.2)',you),t),
+hall:t=>hall(1,t),
+crab:t=>room(shelves(70,740,96,420)+hang+floor+counter+range(9,i=>env(90+(i%5)*34,436-(i%4)*22,72,i*13%22-11))+G('translate(430 456) scale(1.7)',crab+key)+water(740,520,t)),
+lamp:t=>room(shelves(70,740,96,420)+R(0,0,800,700,'#06262c','opacity=".55"')+G('translate(400 270) scale(2.5)',lantern)+water(740,520,t)),
+files:t=>room(shelves(-10,300,60,560)+shelves(500,810,60,560)+R(318,110,166,230,'#f1f7ee')+R(318,110,166,30,'#e8432c')+range(7,i=>R(334,158+i*24,72,6,'#5b8187')+R(420,164+i*24,48,2,'#a9c4bb'))+floor+R(300,430,200,150,'#7a4f34')+R(300,430,200,14,'#b27a4c')+R(320,462,160,44,'#5c3b28')+R(320,518,160,44,'#5c3b28')+C(400,484,6,'#f2c25b')+C(400,540,6,'#f2c25b')+env(350,390,90,-4)+water(740,540,t)),
+hold:t=>`<defs>${grad('r','#2d231f','#12191b')}</defs>`+R(0,0,800,700,'url(#r)')+range(7,i=>P(`M${60+i*113} 0C${30+i*113} 260 ${50+i*113} 420 ${110+i*98} 700`,'none','stroke="#54402f" stroke-width="22"'))+range(8,i=>R(0,60+i*84,800,4,'#1a1412'))+C(300,330,260,'#ffd98a','opacity=".13"')+P('M400 210C470 190 560 200 570 260L590 400C540 430 440 430 400 404Z','#b08650')+P('M396 218C450 196 560 196 576 260L580 310C520 326 440 320 392 300Z','#c99c60')+R(384,440,240,84,'#d8a93f','rx="6"')+R(392,448,224,68,'#b98a2e','rx="4"')+`<text x="504" y="475" text-anchor="middle" font-size="19" fill="#2a1c06">代班郵差</text><text x="504" y="506" text-anchor="middle" font-size="28" font-weight="700" fill="#2a1c06">林　渡</text>`+G('translate(240 280) scale(1.5)',lantern)+water(740,540,t),
+dark:t=>R(0,0,800,700,'#0a1416')+range(7,i=>P(`M${60+i*113} 0C${30+i*113} 260 ${50+i*113} 420 ${110+i*98} 700`,'none','stroke="#17262a" stroke-width="22"'))+P('M330 0H480L560 420H250Z','#5a9b98','opacity=".18"')+R(300,330,210,78,'#4c4a35','rx="6"')+R(308,338,194,62,'#3b3b2c','rx="4"')+range(4,i=>R(334+i*38,356,22,26,'#4c4a35','rx="4"'))+G('translate(400 560) scale(1.4)',P('M-40 60C-50 0-40-40-24-60V-128C-24-146 0-146 0-128V-76V-146C0-164 24-164 24-146V-76V-134C24-150 46-150 46-134V-60C60-80 78-70 70-50L40 60Z','#c79d7c'))+water(740,600,t),
+letter:t=>room(R(0,0,800,700,'#6b442d')+range(9,i=>R(0,i*82,800,3,'#523321'))+R(196,226,440,274,'#2c1a10','opacity=".45" transform="rotate(-5 400 360)"')+G('rotate(-5 400 360)',env(180,205,440)+`<text x="400" y="430" text-anchor="middle" font-size="34" fill="#08292e">給　你</text>`)+G('translate(660 600) scale(1.7)',stamp)),
+open:t=>room(R(0,0,800,700,'#6b442d')+range(9,i=>R(0,i*82,800,3,'#523321'))+G('rotate(4 400 350)',R(236,116,350,480,'#2c1a10','opacity=".45"')+R(220,100,350,480,'#f4f9f0')+R(220,258,350,2,'#c9ddd2')+R(220,418,350,2,'#c9ddd2')+`<g font-size="25" fill="#08292e"><text x="262" y="170">給今晚的你：</text><text x="262" y="240">郵局不能沒有局長。</text><text x="262" y="300">請在背面簽名。</text><text x="262" y="360">你會習慣的。</text><text x="390" y="500">明天的你</text></g>`+P('M392 516C430 508 480 522 530 510','none','stroke="#e8432c" stroke-width="4"'))+G('rotate(28 640 500)',R(630,340,16,200,'#1b7f86','rx="6"')+P('M630 540H646L638 570Z','#f2c25b'))),
+hearth:t=>room(R(150,150,500,440,'#7b4a3a')+range(8,j=>range(5,i=>R(154+i*100+(j%2?0:-0),154+j*54,94,48,(i+j)%2?'#8d5644':'#83503f')))+R(120,130,560,34,'#b27a4c')+P('M240 590V340C240 250 560 250 560 340V590Z','#140d0c')+C(400,520,190,'#ff9a4a','opacity=".22"')+P('M300 590C270 500 340 470 350 400C400 440 390 470 420 430C480 480 520 520 490 590Z','#ff6b2c')+P('M345 590C330 530 380 520 390 470C430 510 460 540 444 590Z','#ffc85a')+P('M372 590C368 560 396 550 402 524C424 552 430 570 420 590Z','#fff2c4')+R(290,574,220,18,'#4c3222','rx="9"')+floor+env(420,330,120,-14)+water(740,560,t)),
+flood:t=>room(shelves(70,740,96,420)+hang+G('translate(420 560) scale(1.12)',heron())+range(8,i=>env(70+i*88,470+(i%3)*26,70,i*37%50-25))+water(520,480,t)+range(6,i=>env(40+i*130,500+(i%3)*44,62,i*53%60-30))),
+call:t=>room(shelves(70,740,96,420)+R(0,0,800,700,'#06262c','opacity=".35"')+hang+C(400,300,210,'#ffe09a','opacity=".18"')+G('translate(370 610) scale(1.5)',heron(0))+G('translate(560 590) scale(1.1)',P('M-31 0C-33-40 29-42 31 0Z','#1b4b59')+R(-33,-9,66,12,'#e8432c')+C(0,-20,6,'#ffd98a'))+G('translate(200 640) scale(1.6)',you)),
+e_home:()=>out(G('translate(540 420) scale(.4)',house()),6,1)+R(0,610,800,90,'#5c7f80')+R(0,610,800,14,'#dfe9dd')+G('translate(300 616) scale(1.7)',you),
+e_master:t=>room(shelves(70,740,96,420)+hang+G('translate(400 640) scale(2.3)',you)+floor+counter+G('translate(530 470) scale(1.2)',stamp)+env(230,430,84,-6)),
+e_ash:()=>sky(1)+P('M0 700C120 560 300 520 430 530C600 540 720 600 800 700Z','#f0cfa4')+P('M0 700C160 620 420 590 800 700Z','#d9ae83')+range(26,i=>C(180+(i*97)%460,150+(i*61)%340,2+i%4,'#2f4b50','opacity=".55"'))+G('translate(370 620) scale(1.3)',you)+G('translate(480 640)',stamp)+G('translate(300 220) scale(1.05)',heronFly),
+e_loop:()=>sky(0)+sand(0)+range(4,i=>G(`translate(${470-i*28} ${470+i*i*17}) scale(${.35+i*.33})`,you))+G('translate(530 408) scale(.55)',house())+G('translate(620 660) scale(1.5)',post)+env(500,560,70,-18),
+e_drown:()=>`<defs>${grad('r','#2f8f92','#06262f')}</defs>`+R(0,0,800,700,'url(#r)')+P('M260 0H420L560 700H120Z','#bfeadd','opacity=".12"')+range(5,i=>G(`translate(${70+i*170} ${600-(i%2)*30}) scale(.75)`,R(-70,-150,140,170,i%2?'#124a53':'#18575f')+P('M-84-150L0-214L84-150Z','#0d3b44')+R(-44,-110,34,38,'#ffe09a')+R(12,-110,34,38,'#ffe09a')+R(-16,-52,34,72,'#f4c873')))+P('M0 610C200 580 520 630 800 596V700H0Z','#1d5a5c')+G('translate(300 640) scale(1.7)',post)+G('translate(440 650) scale(1.6)',you)+range(5,i=>G(`translate(${150+i*120} ${150+(i*67)%170})`,P('M-26 0C-10-18 16-16 28 0C16 16-10 18-26 0L-42-14V14Z',i%2?'#ff8d6e':'#cfeee2')+C(16,-3,2.5,'#08292e')))+range(12,i=>C(430+(i*31)%70,420-i*30,3+i%5,'none','stroke="#d4efe6" stroke-width="2"')),
+e_shift:t=>room(shelves(70,740,96,420)+hang+G('translate(270 540) scale(1.12)',heron())+G('translate(560 610) scale(2)',you)+floor+counter+G('translate(400 456) scale(.8)',crab)+G('translate(500 470)',stamp)),
+e_free:()=>out(G('translate(560 408) scale(.5)',house(0))+range(16,i=>env(330+(i*89)%420,60+(i*47)%300,20+i%4*8,i*41%80-40))+G('translate(270 210) scale(1.25)',heronFly)+G('translate(330 640) scale(1.4)',you)+G('translate(600 650) scale(.9)',post),0,1)
+};
+
+/* ---------- 介面 ---------- */
+const $=i=>document.getElementById(i),KEY='tide-post-office-v1';
+let s=fresh(),hist=[],seen={start:1};
+const valid=x=>x&&N[x.n]&&x.f&&Number.isFinite(x.f.tide);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist,seen}))}catch{}};
+const load=d=>{if(!valid(d?.s))return false;s=d.s;hist=(Array.isArray(d.hist)?d.hist:[]).filter(valid);seen=Object.assign({start:1},d.seen);return true};
+const ITEMS=[['nobadge','識別證',1],['lamp','油燈'],['key','鑰匙'],['letter','信'],['plate','銅牌'],['form','交接單']];
+const TW=['海還很遠','水聲近了一點','沙路開始變窄','水到了木樁','門縫在滲水','隨時會滿','滿潮'];
+function drawMap(){
+ const X=a=>62+a[0]*107,Y=a=>50+a[1]*115,known={};for(const k in N)if(seen[k]){known[k]=1;for(const o of N[k].opts||[])known[o[1]]??=0}
+ let l='',d='';const done={};
+ for(const k in N)if(seen[k])for(const o of N[k].opts||[]){const b=o[1],id=[k,b].sort().join();if(done[id])continue;done[id]=1;const p=N[k].at,q=N[b].at,x1=X(p),y1=Y(p),x2=X(q),y2=Y(q),m=(y1==y2&&Math.abs(p[0]-q[0])>1)?y1-56:(y1+y2)/2;l+=`<path d="M${x1} ${y1}Q${(x1+x2)/2} ${m} ${x2} ${y2}" fill="none" stroke="${seen[b]?'#7db8ae':'#2f6f76'}" stroke-width="${seen[b]?2.5:1.5}" ${seen[b]?'':'stroke-dasharray="4 5"'}/>`}
+ for(const k in known){const a=N[k].at,x=X(a),y=Y(a),v=seen[k],e=N[k].end&&v,cur=k==s.n,nm=v?N[k].name:'？',w=v?nm.length*15+20:32;d+=`<rect x="${x-w/2}" y="${y-16}" width="${w}" height="32" rx="4" fill="${cur?'#d9341f':e?'#e4f2ea':v?'#1f6a72':'#0a343b'}" stroke="${v?'none':'#2f6f76'}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="15" fill="${e&&!cur?'#08292e':'#fff'}">${nm}</text>`}
+ $('map').innerHTML=l+d}
+function draw(focus){
+ const n=N[s.n],t=s.f.tide;seen[s.n]=1;
+ $('scene').innerHTML=S[n.pic](t);$('scene').setAttribute('aria-label','插畫：'+n.name);
+ $('name').textContent=n.end?'結局：'+n.name:n.name;
+ $('text').innerHTML=n.text(s.f).map(p=>`<p>${p}</p>`).join('');
+ $('opts').innerHTML=n.end?'<button id="replay"><span>再走一次沙路</span></button>':opts(s).map((o,i)=>`<button data-i="${i}" ${o.ok?'':'disabled'}><span>${o.t}</span>${o.ok?(o.cost?'<small>潮位上升</small>':''):`<small>${o.why}</small>`}</button>`).join('');
+ $('bars').innerHTML=range(MAX,i=>`<i class="${i<t?(t>=5?'hot':'on'):''}"></i>`);$('bars').setAttribute('aria-label',`潮位 ${t}，滿潮 ${MAX}`);$('tidew').textContent=TW[t];
+ $('bag').innerHTML='<span>郵袋</span>'+ITEMS.filter(([k,,neg])=>neg?!s.f[k]:s.f[k]).map(([k,v])=>`<b>${k=='letter'&&s.f.open?'拆過的信':v}</b>`).join('');
+ $('undo').disabled=!hist.length;$('again').disabled=s.n=='start';
+ const g=ENDS.filter(k=>seen[k]).length;$('count').textContent=`已找到 ${g} 個，共 ${ENDS.length} 個。`;
+ $('ends').innerHTML=ENDS.map(k=>seen[k]?`<li class="got"><b>${N[k].name}</b><span>${N[k].end}</span></li>`:'<li><b>？</b><span>還沒走到</span></li>').join('');
+ drawMap();save();
+ if(focus){$('name').focus({preventScroll:true});if($('game').getBoundingClientRect().top<-20)$('game').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
+const move=x=>{hist.push(s);hist=hist.slice(-80);s=x;draw(1)};
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id=='replay')return move(fresh());const o=opts(s)[+b.dataset.i];if(o?.ok)move(go(s,o))};
+$('undo').onclick=()=>{if(hist.length){s=hist.pop();draw(1)}};
+$('again').onclick=()=>move(fresh());
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const b=/^[1-9]$/.test(e.key)&&$('opts').children[e.key-1];if(b&&!b.disabled)b.click()});
+window.tideGame={N,ENDS,S,opts,go,fresh};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({s,hist,seen}));
+const boot=d=>{if(!load(d)){try{load(JSON.parse(localStorage.getItem(KEY)))}catch{}}draw()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script></body></html>
