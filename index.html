@@ -5,7 +5,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 30V12C7 1 25 1 25 12V30Z' fill='%23d9341f'/%3E%3Cpath d='M10 13H22V16H10Z' fill='%23fff'/%3E%3C/svg%3E">
 <meta name="description" content="分支文字冒險：在漲潮以前，送出最後一封信。八個結局。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 先以 print 載入再切回 all，字型連線慢或失敗時不會擋住遊戲 -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{color-scheme:light;--deep:#0a343b;--sea:#14525a;--foam:#e4f2ea;--ink:#08292e;--red:#d9341f;--mist:#a9d0c6}
 *{box-sizing:border-box;min-width:0}
@@ -41,6 +43,8 @@ h1,h2,h3,p{margin:0}button{font:inherit;color:inherit;cursor:pointer}
 #ends li.got{background:var(--foam);color:var(--ink)}#ends b{display:block;font-size:20px;line-height:1.3}#ends span{font-size:15px;line-height:1.5;display:block;margin-top:4px;color:var(--mist)}#ends .got span{color:#2c5057}
 .scroll{overflow-x:auto;margin-top:16px}.scroll svg{display:block;width:100%;min-width:980px}
 @media(max-width:860px){#game{grid-template-columns:minmax(0,1fr);min-height:0}#pic{height:clamp(230px,40vh,380px)}#pic h1{font-size:28px;left:16px;top:14px}#tale{padding-block:20px}#tale h2{font-size:29px}#ends{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 手機橫放：插畫固定在左，文字在右捲動 */
+@media(orientation:landscape) and (max-height:500px){#game{grid-template-columns:minmax(0,2fr) minmax(0,3fr);min-height:0}#pic{position:sticky;top:0;align-self:start;height:100vh;height:100svh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main id="game">
@@ -183,7 +187,7 @@ const $=i=>document.getElementById(i),KEY='tide-post-office-v1';
 let s=fresh(),hist=[],seen={start:1},shown=0;
 const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 const rise=t=>{const w=$('water');if(w&&t!=shown&&!calm()){const y=v=>`translateY(${+w.dataset.a+(w.dataset.b-w.dataset.a)*v/MAX}px)`;w.animate([{transform:y(shown)},{transform:y(t)}],{duration:1100,easing:'ease-out'})}shown=t};
-const valid=x=>x&&N[x.n]&&x.f&&Number.isFinite(x.f.tide);
+const valid=x=>x&&Object.hasOwn(N,x.n)&&x.f&&Number.isInteger(x.f.tide)&&x.f.tide>=0&&x.f.tide<=MAX;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s,hist,seen}))}catch{}};
 const load=d=>{if(!valid(d?.s))return false;s=d.s;hist=(Array.isArray(d.hist)?d.hist:[]).filter(valid);seen=Object.assign({start:1},d.seen);return true};
 const ITEMS=[['nobadge','識別證',1],['lamp','油燈'],['key','鑰匙'],['letter','信'],['plate','銅牌'],['form','交接單']];
@@ -218,6 +222,7 @@ function draw(focus){
  drawMap();save();
  if(focus){$('name').focus({preventScroll:true});if($('game').getBoundingClientRect().top<-20)$('game').scrollIntoView({behavior:calm()?'auto':'smooth'})}}
 $('snd').onclick=async()=>{try{if(!au)waves();await au.resume();on=!on;sea(s.f.tide)}catch{on=false}$('snd').textContent='海浪聲：'+(on?'開':'關');$('snd').setAttribute('aria-pressed',on)};
+document.addEventListener('visibilitychange',()=>{if(au&&on)(document.hidden?au.suspend():au.resume()).catch(()=>{})});
 const move=x=>{thud();hist.push(s);hist=hist.slice(-80);s=x;draw(1)};
 $('opts').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.id=='replay')return move(fresh());const o=opts(s)[+b.dataset.i];if(o?.ok)move(go(s,o))};
 $('undo').onclick=()=>{if(hist.length){s=hist.pop();draw(1)}};
